@@ -1,11 +1,11 @@
 # Handoff — Chuculat (fidelización + ventas + Supabase)
-_Para continuar en otro chat. Actualizado: 2026-07-25 (sesiones 3–8)._
+_Para continuar en otro chat. Actualizado: 2026-11-27 (sesiones 3–12). Las sesiones 9–12 (ago–nov) están resumidas más abajo; el detalle fino vive en la memoria del proyecto._
 
 ## Contexto rápido
 Ecosistema de **Chuculat** (cacao) en el n8n de Johan (`https://app.rioagencymarketing.com`, header API `X-N8N-API-KEY`).
 - **Siigo** = facturación (fuente de ventas). **GoHighLevel (GHL)** = contactos, puntos, mensajes. **WooCommerce** = tienda.
 - **Supabase** (ref `wavqyesyqqmawjfaztvb`) = facturas, logs de puntos, categorías y premios.
-- **Dashboard**: `https://jdaviddddddk.github.io/chuculat-dashboard/` · repo `github.com/Jdaviddddddk/chuculat-dashboard` (local en `chuculat-repo/`).
+- **Dashboard**: hoy se sirve en **`https://dashboard.chuculat.com`** (mismo repo, GitHub Pages; la URL vieja `jdaviddddddk.github.io/chuculat-dashboard/` es la misma publicación) · repo `github.com/Jdaviddddddk/chuculat-dashboard` (local en `chuculat-repo/`).
 
 > **⚠️ EL REPO TIENE DOS COPIAS ESPEJO DEL DASHBOARD:** `index.html` en la **raíz** (la que publica GitHub Pages) y `frontend/index.html`. **Hay que actualizar AMBAS** (`cp frontend/index.html index.html`), o el sitio en vivo no cambia. Pages tarda ~20-40s.
 
@@ -198,6 +198,42 @@ Ecosistema de **Chuculat** (cacao) en el n8n de Johan (`https://app.rioagencymar
 
 ---
 
+## HECHO en las sesiones 9–12 (ago → 27-nov-2026)
+
+> Resumen para ponerse al día. Las causas de cada bug y los IDs están en la memoria del proyecto (`MEMORY.md`); aquí solo lo que hay que saber para no pisarlo.
+
+### Dashboard (repo `repo-github`, mismas dos copias espejo `index.html` + `frontend/index.html`)
+- **Pestañas**: 🍫 B2C · 🏢 Ventas · 🧮 Tablas · ⭐ Destacadas · 🌐 Web.
+- **B2C**: KPIs ampliados (`get-b2c-kpis`, `get-crm-kpis`). *Fidelización/Recompra* = solo **personas naturales**, sin genéricos (`222222222222`, `7777777777777`), sin empresas y sin facturas anuladas por NC. Verificado contra Siigo al peso (nov-2026: 313 facturas, 3 recurrentes, $218.167).
+- **Ventas del bot** (B2C y Web): filtro de fechas **propio**, independiente del de la pestaña (por defecto últimos 30 días). Fuente: facturas Siigo cc168 con `Fuente: Bot` (productos) / `Origen: bot / <canal>` (experiencias), desde 24-sep. El canal solo viaja en experiencias; los pedidos de productos salen "(sin canal)" (en GHL son `utm_medium=whatsapp`; cruzarlo está pendiente).
+- **Tabla de Recompras** (puntos): lee `get-logs`. **Arreglado el 11-nov**: Supabase corta cada consulta en 1.000 filas y la tabla se quedó en 13-oct; ahora el workflow *Get Logs* (`GKelHhGiTUYu1QzD`) pagina con `Range`.
+- **Web**: Meta Pixel + Ads (`get-web-kpis`), vistas por superficie (`get-web-vistas`, beacon → Supabase `web_pageviews`), ventas por canal GHL (`get-ventas-canal`) y **Google Analytics GA4** (`get-ga-kpis`, ver "Medición").
+- **Destacadas → Segmentar clientes por compra**: filtros *Centro de costos* (B2C/B2B/Exportaciones), *Canal de venta* (POS/Página web/Site de agendas/Bot), producto, cliente y **días desde la última compra** (sin categorías, sin cédula, sin total gastado). Suma **exacta por centro × canal** (campo `segClientes` de `get-ventas`, solo lo usa esta tabla) e incluye las **ventas generales** (consumidor final y cliente genérico internacional) como filas `general`: cuentan en unidades/valor pero no son clientes ni etiquetables. Etiqueta en GHL vía webhook `aplicar-etiqueta` (aditivo).
+- **Proyecciones → Acumulado vs año anterior**: el mes en curso se compara **prorrateado** (venta del mes del año anterior ÷ días del mes × día de hoy) y se muestra el ritmo/día. Antes comparaba un mes a medias contra uno entero y mostraba un decrecimiento falso.
+- **Tabla de clientes B2B**: el cliente genérico `7777777777777` ya no sale como "cliente" (ni en %, ni en Pareto); se muestra aparte con su venta.
+- **Cruce / Tablas Dinámicas**: `ventas_items` reparado (exportaciones EUR sin tasa; nombres que salían como SKU; productos sin categoría). **Cada producto nuevo de Siigo hay que agregarlo a `productos_categorias` (Supabase)** o cae en "Sin categoría" (el 26-nov se cargaron 11, códigos 735–747).
+- **Contador 3×60**: columna Total gastado y checkbox *Entregado* persistido en GHL (webhook `set-entrega-3x60`).
+
+### n8n (arreglos que NO están en el repo)
+- `get-ventas-bot` (`JpyWnGmEUygQtAaY`): el canal venía con la barra escapada (`&#x2F;`) y no se leía → decodificado.
+- `get-ventas-canal` (`kmyczeTQbB7qrT46`): `/opportunities/search` de GHL devuelve los custom fields **vacíos**; los UTM solo vienen con GET por id → ahora se leen por id (26 de 47 pedidos con UTM en el período de prueba).
+- `get-ventas` (`Ya8z4KTp9nTu4oOW`): nuevo `segClientes`/`segProductos` (compacto) además de `clienteProductos` (que no se tocó).
+- **Endpoints lentos** (rozan el corte de ~30 s del gateway; si el navegador ve un error CORS es una respuesta cortada): `get-stats` 24–37 s, `get-ventas-canal` 22–44 s en frío, `get-ventas-bot` hasta 34 s, `get-ventas` all-time intermitente. El front reintenta.
+
+### Medición web (GTM + GA4)
+- chuculat.com carga **GTM `GTM-WQHVHTGS`** (contenedor de la agencia de marketing, ellos configuran las etiquetas). Hoy tiene la etiqueta GA4 hacia **dos propiedades**: `G-848HP5TJSV` (la de ellos) y **`G-FBFFGDYY1E`** ("Website Chuculat", propiedad `563397391`, la que lee el dashboard).
+- La tienda empuja al `dataLayer` (commit `f2a6806`): `view_item`, `add_to_cart`, `begin_checkout`, `purchase` (solo con pago aprobado, una vez por pedido, `transaction_id` = id del pedido) y `generate_lead` (clic a WhatsApp).
+- Lectura desde el dashboard: cuenta de servicio `dashboard-ga4` (rol Lector en la propiedad; proyecto "Chuculat Dashboard" en Google Cloud), credencial n8n `HxWTjJXdNXQCCYFR`, workflow `QJkyBLeSA01Si5oW`. La clave JSON está **solo local** (`CHUCULAT/ga4-service-account.json`; no subir a ningún repo).
+- Existe además un contenedor propio `GTM-56CKHLMJ` (vacío, enlazado a `G-FBFFGDYY1E`) que **no se usa** en el sitio.
+
+### Tienda (repo `chuculat-web`, Vercel; `git push` a `main` despliega)
+- **Black Friday 2026** (commit `8a3f6d5`): 25 % sobre la base sin impuestos en toda la tienda **excepto combos y experiencias**, del **vie 27-nov 00:00 al mié 2-dic 23:59** (Colombia), se enciende y apaga sola (`lib/promo.ts`). El descuento se aplica en un solo punto, `obtenerCatalogo()`, así que tienda, carrito, Mercado Pago, factura GHL, Siigo y el bot (`/api/catalogo` trae `precio`, `precio_regular`, `promocion`) cobran lo mismo. Los pedidos creados antes del 27 se cobran a precio normal. El bot tiene su sección de Black Friday en el prompt (n8n *Bot Conversacional*). En Siigo la base y los dos impuestos bajan 25 % (precio final ÷ 1,39: IVA 19 % + saludable 20 %).
+- **Foto de "Por eso creamos Chuculat" y de /historia**: ahora `public/fotos/fundadores.jpg` (reemplaza `hernan.jpg`).
+- **Caso Karen Pérez (5-nov)**: pago aprobado y facturado, pero el pedido quedó sin pasar a "Por alistar", sin número de factura en el nombre y sin nota. Causa probable: `updateOpportunity` y `addContactNote` (`lib/ghl.ts`) tragan los errores y `confirmar` (`app/api/mp/webhook/route.ts`) ignora el resultado. Un solo caso en ~115 pedidos; pendiente reforzar (reintentos + alerta + barrido diario).
+- Un envío **local** no lo crea Mensajeros Urbanos: se queda en "Alistado" hasta que alguien lo entregue (por diseño).
+
+---
+
 ## PENDIENTE
 
 0. **🔴 [Johan] ROTAR CREDENCIALES — hay secretos en el historial de git.** El commit **`cc6d57c`** (22-jul-2026) subió `backend/code/auditar_puntos.py` **sin sanitizar**, con el **`access_key` de Siigo** y el **`service_role` de Supabase** en texto plano. Se sanitizó en `67bf10b` (HEAD limpio) pero **siguen en el historial de un repo PÚBLICO**. Johan decidió posponerlo.
@@ -231,8 +267,23 @@ Ecosistema de **Chuculat** (cacao) en el n8n de Johan (`https://app.rioagencymar
     2. **Cambiar `Code in JavaScript`**: calcula el subtotal con `$('Factura').first().json.results[0].items` = siempre la primera del lote. Debe usar `$('Loop Over Items').item.json`. Sin esto, todas las facturas del lote recibirían los puntos de la primera.
     3. Verificar con `auditar_puntos.py` antes y después.
 
+### Pendientes nuevos (sesiones 9–12)
+- **Factura en euros FV-2-1504 (1.500 EUR)** suma como 1.500 pesos en el dashboard principal: `Dashboard Ventas Siigo` multiplica por la tasa solo si viene en el listado y Siigo a veces la omite. Hay que re-pedir por id (como ya hacen *Refrescar ventas_items* y *Mes en curso*).
+- **Black Friday**: al cierre del 27-nov no había pedidos nuevos. Verificar el primer pedido: factura GHL, Mercado Pago, factura Siigo (precio unitario rebajado, base e impuestos −25 %) y que el bot anuncie el precio. Probar el bot desde un número interno. El descuento en la **caja física** no está configurado (se maneja en el punto de venta; aplica solo a producto empacado).
+- **Timbrado DIAN**: el flujo *Woocommerce - Siigo* tiene `TIMBRAR_VENTAS_WEB = false`: las facturas de la web y del bot se crean en Siigo pero **no se envían a la DIAN**. Validar con contabilidad.
+- **Landing de Chai** (`chai.chuculat.com`, app compilada en otro proyecto): falta instalar GTM, que los botones conserven las UTM de los anuncios (solo usar `chai/referral` si no traen) y cambiar título/descripción ("Chocolate Blanco Real"). No hay acceso al código fuente.
+- **Etiquetas de ecommerce en GTM**: las configura la agencia para que lleguen a las dos propiedades; probar con Vista previa el recorrido ficha → carrito → pago → compra.
+- **Endpoints lentos** (ver arriba): precalentar/cachear `get-stats`, `get-ventas-canal`, `get-ventas-bot`.
+- **Canal de los pedidos de productos del bot**: tomarlo de GHL (`utm_medium`) para quitar "(sin canal)".
+- **Reforzar el webhook de Mercado Pago** (reintentos + alerta) y un barrido diario de pedidos con factura pagada que sigan como "Pedido web".
+- **Rotar credenciales**: la clave de la cuenta de servicio de GA4 y los tokens de Meta circularon por chat/archivos locales.
+
 ## Trampas conocidas (leer antes de tocar algo)
 - **NO cachear payloads grandes en staticData de n8n.** Se intentó consolidar la rama en vivo del dashboard en un `Live Siigo` cacheado: números idénticos pero **más lento** (9,8s → 14s) porque staticData creció a 2,78 MB y n8n lo reescribe en cada ejecución. **Revertido.** Baseline de verificación en `baseline_ventas.json` (rango 2025-06-01→2026-06-30: totalGeneral 978.608.844, B2C 483.443.359, B2B 270.097.602, Export 225.067.883, 9.940 facturas) — usarlo para validar cualquier refactor.
+- **Supabase PostgREST corta cada respuesta en 1.000 filas** aunque pidas `limit=100000`: paginar con `Range`/`Range-Unit: items`. (Dejó la tabla de Recompras vacía.)
+- **`/opportunities/search` de GHL devuelve los custom fields vacíos** (UTM, factura, recordatorio): para leerlos hay que hacer GET por id.
+- **n8n solo guarda las últimas ~5 ejecuciones** de cada workflow: un error de hace días ya no se puede inspeccionar. Si algo falla en silencio, el rastro hay que dejarlo en una nota/log propio.
+- **Siigo `/v1/invoices`: la `date` puede editarse a mano después** (la FV-2-1482 se creó el 5-nov y la fecha se movió al 9-nov): buscar por `metadata.created` además de por fecha.
 - **El PUT de un workflow limpia el staticData** → la 1ª llamada tras un PUT es fría.
 - **Al editar jsCode desde Python: usar raw strings** (`r'''...'''`). Un `\b` en string normal se vuelve backspace `\x08` y mata la regex en silencio. El jsCode usa saltos `\r\n`.
 - **Siigo rechaza fechas retroactivas** (`invalid_date`) → las facturas de recuperación van con fecha de hoy.
