@@ -1315,6 +1315,41 @@ td { padding: 11px 12px; color: var(--chocolate); vertical-align: middle; word-b
 <!-- ══════════════════ PANEL WEB (Meta Pixel + Ads) ══════════════════ -->
 <div class="panel" id="panelWeb">
 
+    <!-- Facturación web: checklist de ventas del website y de agendas -->
+    <section class="dash-section" id="sec-facturacion">
+        <div class="section-title">🧾 Facturación web · checklist <span class="tbl-tag fecha">Filtro propio</span></div>
+        <div class="kpi-filter-bar">
+            <label>Desde</label><input type="date" id="factFrom">
+            <label>Hasta</label><input type="date" id="factTo">
+            <button class="btn-filter" onclick="factAplicar()">Aplicar</button>
+            <button class="btn-filter secondary" onclick="factRapido('mes')">Mes actual</button>
+            <button class="btn-filter secondary" onclick="factRapido('30')">Últimos 30 días</button>
+            <label style="margin-left:8px;font-weight:600"><input type="checkbox" id="factSoloPend" onchange="factRender()"> Solo pendientes</label>
+            <span class="kpi-filter-period" id="factPeriodo">—</span>
+            <p class="kpi-filter-note">Ventas pagadas por la <b>tienda web</b> (Mercado Pago) y por <b>agendas</b> (ePayco). ✓ = quedó hecho · ✗ = falta. Las citas que el equipo agenda a mano en el calendario se muestran aparte.</p>
+        </div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+            <div class="kpi-card otorgados"><div class="kpi-icon">🛒</div><div class="kpi-label">Ventas tienda web</div><div class="kpi-value" id="factTV">—</div><div class="kpi-sub" id="factTVSub">—</div></div>
+            <div class="kpi-card tasa"><div class="kpi-icon">🧾</div><div class="kpi-label">Tienda sin factura Siigo</div><div class="kpi-value" id="factTS">—</div><div class="kpi-sub" id="factTSSub">—</div></div>
+            <div class="kpi-card recompras"><div class="kpi-icon">📅</div><div class="kpi-label">Reservas pagadas</div><div class="kpi-value" id="factAV">—</div><div class="kpi-sub" id="factAVSub">—</div></div>
+            <div class="kpi-card redimidos"><div class="kpi-icon">⚠️</div><div class="kpi-label">Reservas sin factura</div><div class="kpi-value" id="factAS">—</div><div class="kpi-sub" id="factASSub">—</div></div>
+        </div>
+        <div style="font-weight:700;color:var(--chocolate);font-size:.95rem;margin:16px 0 6px">🛒 Tienda web</div>
+        <div style="background:#fff;border:1px solid var(--beige);border-radius:12px;overflow:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+                <thead><tr style="background:var(--crema);color:var(--chocolate);text-align:left"><th style="padding:9px 12px">Fecha</th><th style="padding:9px 12px">Cliente</th><th style="padding:9px 12px">Productos</th><th style="padding:9px 12px;text-align:right">Total</th><th style="padding:9px 12px;text-align:center">Factura GHL</th><th style="padding:9px 12px;text-align:center">Factura Siigo</th><th style="padding:9px 12px;text-align:center">Pedido en curso</th><th style="padding:9px 12px">Observación</th></tr></thead>
+                <tbody id="factTiendaBody"><tr><td colspan="8" style="padding:14px;color:var(--gris)">Cargando…</td></tr></tbody>
+            </table>
+        </div>
+        <div style="font-weight:700;color:var(--chocolate);font-size:.95rem;margin:16px 0 6px">📅 Agendas (experiencias)</div>
+        <div style="background:#fff;border:1px solid var(--beige);border-radius:12px;overflow:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+                <thead><tr style="background:var(--crema);color:var(--chocolate);text-align:left"><th style="padding:9px 12px">Reservó</th><th style="padding:9px 12px">Cliente</th><th style="padding:9px 12px">Experiencia</th><th style="padding:9px 12px;text-align:center">Personas</th><th style="padding:9px 12px;text-align:center">Agendado</th><th style="padding:9px 12px">Fecha de la cita</th><th style="padding:9px 12px;text-align:center">Factura Siigo</th><th style="padding:9px 12px;text-align:right">Total</th><th style="padding:9px 12px">Observación</th></tr></thead>
+                <tbody id="factAgendaBody"><tr><td colspan="9" style="padding:14px;color:var(--gris)">Cargando…</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
     <section class="dash-section" id="sec-web">
         <div class="section-title">🌐 Web · Meta Pixel + Anuncios <span class="tbl-tag fecha">Por fechas</span></div>
         <div class="kpi-filter-bar">
@@ -1627,7 +1662,7 @@ function setSegment(seg) {
     document.getElementById('panelTablas').classList.toggle('show', seg==='tablas');
     document.getElementById('panelDestacadas').classList.toggle('show', seg==='destacadas');
     document.getElementById('panelWeb').classList.toggle('show', seg==='web');
-    if (seg==='web' && !webLoaded) { webLoaded=true; webKpisUltimos30(); }
+    if (seg==='web' && !webLoaded) { webLoaded=true; webKpisUltimos30(); factInit(); }
     // Ventas, Tablas y Destacadas comparten los datos de get-ventas. Se recargan si no
     // se han cargado nunca, o si ya están viejos (VENTAS_TTL_MS) para que "se refresquen
     // solos" al volver a abrirlos, sin tener que recargar toda la página.
@@ -4141,6 +4176,40 @@ async function loadVentasBot(pfx,from,to){
     S('Exp', fmt(d.experiencias.pedidos)); const es=G('ExpSub'); if(es) es.textContent=fmtCOP(d.experiencias.monto);
     const cbox=G('Canal');
     if(cbox){ const cs=(d.por_canal||[]); cbox.innerHTML = cs.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">'+cs.map(c=>'<span style="background:var(--crema);border:1px solid var(--beige);border-radius:50px;padding:5px 12px;font-size:12px;color:var(--chocolate)">🤖 <b>'+esc(c.canal)+'</b> · '+fmt(c.pedidos)+' ped · '+fmtCOP(c.monto)+'</span>').join('')+'</div>' : ''; }
+}
+
+// ── FACTURACIÓN WEB (checklist tienda + agendas) — filtro propio ─────────
+const FACT_URL='https://app.rioagencymarketing.com/webhook/get-facturacion-web';
+var factData=null, factIni=false;
+function factRapido(k){ const h=new Date(); const iso=d=>{const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
+    let f; if(k==='mes') f=iso(new Date(h.getFullYear(),h.getMonth(),1)); else { const s=new Date(h); s.setDate(s.getDate()-29); f=iso(s); }
+    document.getElementById('factFrom').value=f; document.getElementById('factTo').value=iso(h); factAplicar(); }
+function factInit(){ if(factIni) return; factIni=true; factRapido('30'); }
+async function factAplicar(){
+    const f=document.getElementById('factFrom').value, t=document.getElementById('factTo').value;
+    const lbl=document.getElementById('factPeriodo'); if(!f||!t||f>t){ lbl.textContent='Revisa las fechas'; return; }
+    lbl.textContent=fmtDate(f)+' → '+fmtDate(t);
+    document.getElementById('factTiendaBody').innerHTML='<tr><td colspan="8" style="padding:14px;color:var(--gris)">Cargando…</td></tr>';
+    document.getElementById('factAgendaBody').innerHTML='<tr><td colspan="9" style="padding:14px;color:var(--gris)">Cargando…</td></tr>';
+    let d=null; for(let i=0;i<3&&!(d&&d.resumen);i++){ try{ d=await (await fetch(FACT_URL+'?date_start='+f+'&date_end='+t)).json(); }catch(e){ await new Promise(r=>setTimeout(r,3000)); } }
+    if(!d||!d.resumen){ const em='<tr><td colspan="9" style="padding:14px;color:var(--gris)">No se pudo cargar. Intenta de nuevo.</td></tr>'; document.getElementById('factTiendaBody').innerHTML=em; document.getElementById('factAgendaBody').innerHTML=em; return; }
+    factData=d; factRender();
+}
+function factRender(){
+    const d=factData; if(!d) return; const solo=document.getElementById('factSoloPend').checked;
+    const S=(k,v)=>{const el=document.getElementById(k); if(el) el.innerHTML=v;};
+    const ok=v=>v?'<span style="color:#2e7d32;font-weight:800">✓</span>':'<span style="color:#c62828;font-weight:800">✗</span>';
+    const td='padding:8px 12px;border-top:1px solid var(--beige)';
+    const rt=d.resumen.tienda, ra=d.resumen.agendas;
+    S('factTV',fmt(rt.ventas)); S('factTVSub',fmtCOP(rt.monto));
+    S('factTS',fmt(rt.sinSiigo)); S('factTSSub',rt.sinActualizar?(fmt(rt.sinActualizar)+' pedido(s) sin pasar a Por alistar'):'todos los pedidos en curso');
+    S('factAV',fmt(ra.reservas)); S('factAVSub',fmt(ra.manuales||0)+' citas manuales aparte');
+    S('factAS',fmt(ra.sinSiigo)); S('factASSub',ra.sinCita?(fmt(ra.sinCita)+' factura(s) sin cita'):'—');
+    const T=(d.tienda||[]).filter(x=>!solo||x.alerta);
+    S('factTiendaBody', T.length? T.map(x=>'<tr style="'+(x.alerta?'background:#fff6f6':'')+'"><td style="'+td+';white-space:nowrap">'+fmtDate(x.fecha)+'</td><td style="'+td+';color:var(--chocolate);font-weight:600">'+esc(x.cliente||'')+(x.cedula?'<div style="font-size:11px;color:var(--gris);font-weight:400">'+esc(x.cedula)+'</div>':'')+'</td><td style="'+td+';max-width:340px">'+esc(x.productos||'')+'</td><td style="'+td+';text-align:right;font-weight:700;white-space:nowrap">'+fmtCOP(x.total)+'</td><td style="'+td+';text-align:center">'+ok(true)+' <span style="font-size:11px;color:var(--gris)">'+esc(x.facturaGhl)+'</span></td><td style="'+td+';text-align:center;white-space:nowrap">'+ok(x.siigo)+(x.siigo?' <span style="font-size:11px;color:var(--gris)">'+esc(x.siigo)+'</span>':'')+'</td><td style="'+td+';text-align:center">'+ok(x.pedidoActualizado)+(x.etapa?'<div style="font-size:11px;color:var(--gris)">'+esc(x.etapa)+'</div>':'')+'</td><td style="'+td+';color:#c62828;font-size:12px">'+esc(x.alerta||'')+'</td></tr>').join('') : '<tr><td colspan="8" style="padding:14px;color:var(--gris)">'+(solo?'Nada pendiente 🎉':'Sin ventas en el período')+'</td></tr>');
+    const A=(d.agendas||[]).filter(x=>solo?(x.alerta&&!x.manual):true).sort((a,b)=>(a.manual?1:0)-(b.manual?1:0)||b.fecha.localeCompare(a.fecha));
+    S('factAgendaBody', A.length? A.map(x=>{ const st=x.manual?'color:var(--gris);background:#fafafa':(x.alerta?'background:#fff6f6':'');
+        return '<tr style="'+st+'"><td style="'+td+';white-space:nowrap">'+fmtDate(x.fecha)+'</td><td style="'+td+';font-weight:600">'+esc(x.cliente||'')+(x.cedula?'<div style="font-size:11px;color:var(--gris);font-weight:400">'+esc(x.cedula)+'</div>':'')+'</td><td style="'+td+'">'+esc(x.experiencia||'')+(x.manual?' <span style="font-size:10.5px;background:var(--crema);border-radius:50px;padding:2px 8px">manual</span>':'')+'</td><td style="'+td+';text-align:center">'+(x.personas||'—')+'</td><td style="'+td+';text-align:center">'+ok(x.agendado)+'</td><td style="'+td+';white-space:nowrap">'+esc(x.cita||'—')+(x.asistio===true?' <span style="color:#2e7d32;font-size:11px">asistió</span>':x.asistio===false?' <span style="color:#c62828;font-size:11px">no asistió</span>':'')+'</td><td style="'+td+';text-align:center;white-space:nowrap">'+(x.manual?'—':ok(x.siigo)+(x.siigo?' <span style="font-size:11px;color:var(--gris)">'+esc(x.siigo)+'</span>':''))+'</td><td style="'+td+';text-align:right">'+(x.total?fmtCOP(x.total):'—')+'</td><td style="'+td+';color:#c62828;font-size:12px">'+esc(x.alerta||'')+'</td></tr>'; }).join('') : '<tr><td colspan="9" style="padding:14px;color:var(--gris)">'+(solo?'Nada pendiente 🎉':'Sin reservas en el período')+'</td></tr>');
 }
 
 // ── GOOGLE ANALYTICS (GA4) ────────────────────────────────────────────────
