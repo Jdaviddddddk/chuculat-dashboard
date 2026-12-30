@@ -4022,7 +4022,7 @@ function _renderContadorTable(){
 }
 
 // ===== KPIs B2C (matriz) · Ventas · Identificación · Ticket =====
-const B2C_KPIS_URL = 'https://app.rioagencymarketing.com/webhook/get-b2c-kpis';
+const B2C_KPIS_URL = 'https://drop.fluxylabs.com/webhook/get-b2c-kpis';
 let b2cChartComp=null, b2cChartTicket=null, b2cKpisData=null;
 function b2cMonthRange(){ const n=new Date(); const y=n.getFullYear(), mo=n.getMonth(); const p=x=>String(x).padStart(2,'0'); return { from:`${y}-${p(mo+1)}-01`, to:`${y}-${p(mo+1)}-${p(n.getDate())}` }; }
 async function loadB2CKpis(from,to){
